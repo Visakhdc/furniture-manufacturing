@@ -23,15 +23,68 @@ class RawMaterialStock(models.Model):
     # ---------------------------------------------------------------
     # Sourcing
     # ---------------------------------------------------------------
-    vendor_id = fields.Many2one('res.partner', string='Supplier',readonly="True",required=True)
-    purchase_date = fields.Date(string='Purchase / Receipt Date',readonly="True")
-    purchase_order_id = fields.Many2one('purchase.order', string='Purchase Order',readonly="True")
+    vendor_id = fields.Many2one('res.partner', string='Supplier')
+    purchase_date = fields.Date(
+        string='Purchase / Receipt Date', default=fields.Date.context_today)
+    purchase_order_id = fields.Many2one('purchase.order', string='Purchase Order',readonly=True)
+    state = fields.Selection([
+        ('draft', 'Draft'),
+        ('done', 'Stock Updated')], string='Status', default='draft',
+        required=True, readonly=True, copy=False)
+    source = fields.Selection([
+        ('purchase', 'Purchase Order'),
+        ('manual', 'Manual Entry')], string='Source',
+        compute='_compute_source', store=True)
 
     notes = fields.Text(string='Notes')
     wood_stock_line = fields.One2many(
         comodel_name='wood.stock.components',
         inverse_name='frms_id',
         string="Wood Stock")
+
+    @api.depends('purchase_order_id')
+    def _compute_source(self):
+        for rec in self:
+            rec.source = 'purchase' if rec.purchase_order_id else 'manual'
+
+    # ---------------------------------------------------------------
+    # Actions
+    # ---------------------------------------------------------------
+    def action_validate(self):
+        """Add the entry's quantities to inventory without a purchase
+        order. Entries created from PO receipts are already 'done', since
+        the receipt itself moved the stock."""
+        StockQuant = self.env['stock.quant']
+        for rec in self:
+            if rec.state != 'draft':
+                continue
+            lines = rec.wood_stock_line.filtered(
+                lambda l: l.product_id and l.quantity > 0)
+            if not lines:
+                raise ValidationError(
+                    "Add at least one product with a quantity before "
+                    "updating stock.")
+            if any(l.product_id.type != 'consu' or not l.product_id.is_storable
+                   for l in lines):
+                raise ValidationError(
+                    "Only goods products with 'Track Inventory' enabled can "
+                    "be added to stock.")
+            warehouse = self.env['stock.warehouse'].search(
+                [('company_id', '=', rec.company_id.id)], limit=1)
+            if not warehouse:
+                raise ValidationError("No warehouse found for this company.")
+            for line in lines:
+                StockQuant._update_available_quantity(
+                    line.product_id.product_variant_id,
+                    warehouse.lot_stock_id, line.quantity)
+            rec.state = 'done'
+
+    def unlink(self):
+        if any(rec.state == 'done' and rec.source == 'manual' for rec in self):
+            raise ValidationError(
+                "You cannot delete a manual entry whose stock has already "
+                "been updated.")
+        return super().unlink()
 
     # ---------------------------------------------------------------
     # Onchange

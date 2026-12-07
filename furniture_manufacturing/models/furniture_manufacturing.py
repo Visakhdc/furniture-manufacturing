@@ -3,6 +3,7 @@ from odoo import api, fields, models
 
 class FurnitureManagement(models.Model):
     _name = "furniture.management"
+    _inherit = ['mail.thread', 'mail.activity.mixin']
     _description = "Furniture Management"
     _order = 'id desc'
 
@@ -21,13 +22,53 @@ class FurnitureManagement(models.Model):
         ('polishing', 'Polishing & Finishing'),
         ('upholstery', 'Upholstery & Cushioning'),
         ('quality_check', 'Quality Check'),
-        ('done', 'Despatch')], string='Status', default='draft', tracking=True)
-    date = fields.Datetime(string="Start Date", default=fields.Date.today(),readonly=True)
+        ('done', 'Despatch')], string='Status', default='draft', tracking=True,
+        group_expand=True)
+    date = fields.Datetime(string="Start Date", default=fields.Datetime.now, readonly=True)
     color = fields.Integer('Color Index')
+    company_id = fields.Many2one(
+        'res.company', string='Company', required=True,
+        default=lambda self: self.env.company)
+    currency_id = fields.Many2one(
+        related='company_id.currency_id', string='Currency')
+    worker_payment_ids = fields.One2many(
+        'furniture.worker.payment', 'fm_id', string="Worker Payments")
+    total_worker_payment = fields.Monetary(
+        string="Worker Payments Total", currency_field='currency_id',
+        compute='_compute_total_worker_payment', store=True)
+    sale_order_id = fields.Many2one(
+        'sale.order', string="Sale Order", readonly=True, copy=False,
+        index=True, ondelete='set null')
+    sale_line_id = fields.Many2one(
+        'sale.order.line', string="Sale Order Line", readonly=True,
+        copy=False, ondelete='set null')
+    partner_id = fields.Many2one(
+        related='sale_order_id.partner_id', string="Customer", store=True)
+    product_image = fields.Image(
+        string="Image", related='product_id.image_128')
     components_line = fields.One2many(
         comodel_name='manufacturing.components',
         inverse_name='fm_id',
         string="Components")
+
+    @api.depends('worker_payment_ids.amount')
+    def _compute_total_worker_payment(self):
+        for rec in self:
+            rec.total_worker_payment = sum(rec.worker_payment_ids.mapped('amount'))
+
+    def action_open_worker_payment(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': 'Pay Workers',
+            'res_model': 'furniture.worker.payment.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_fm_id': self.id,
+                'default_stage': self.state,
+            },
+        }
 
     def action_assembly(self):
         self._reduce_component_stock()
@@ -51,10 +92,8 @@ class FurnitureManagement(models.Model):
         })
 
     def action_done(self):
-        print("haiiiiii")
         for rec in self:
             if rec.product_id and rec.on_hand:
-                print("////",rec.product_id.name)
                 rec._update_product_stock()
         self.write({
             "state": "done",
@@ -93,9 +132,8 @@ class FurnitureManagement(models.Model):
 
         warehouse = self.env['stock.warehouse'].search([('company_id', '=', self.env.company.id)], limit=1)
 
-        self.env['stock.quant']._update_available_quantity(product, warehouse.lot_stock_id, self.on_hand)
-        self.env.cr.commit()
-
+        self.env['stock.quant']._update_available_quantity(
+            product, warehouse.lot_stock_id, self.on_hand)
         product.invalidate_recordset()
 
 class ManufacturingComponents(models.Model):
@@ -114,6 +152,10 @@ class ManufacturingComponents(models.Model):
         compute='_compute_availability_status', store=True, readonly=True)
     quantity = fields.Float(string="Quantity")
     uom_id = fields.Many2one('uom.uom', string="UoM", readonly=True)
+    fm_state = fields.Selection(
+        related='fm_id.state', string="Order Status", store=True)
+    fm_date = fields.Datetime(
+        related='fm_id.date', string="Order Date", store=True)
 
     @api.onchange('product_id')
     def _onchange_product_id(self):
@@ -123,8 +165,12 @@ class ManufacturingComponents(models.Model):
     @api.depends('product_id', 'quantity', 'uom_id')
     def _compute_availability_status(self):
         for rec in self:
-            if rec.product_id:
-                on_hand_qty = rec.product_id.qty_available
-                rec.availability_status = (
-                    'available' if on_hand_qty > 0 else 'not_available'
-                )
+            if not rec.product_id:
+                rec.availability_status = 'available'
+                continue
+            on_hand_qty = rec.product_id.qty_available
+            needed = rec.quantity if rec.quantity > 0 else 0
+            rec.availability_status = (
+                'available' if on_hand_qty > 0 and on_hand_qty >= needed
+                else 'not_available'
+            )

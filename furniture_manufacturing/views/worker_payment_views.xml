@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_furniture_worker_payment_wizard_form" model="ir.ui.view">
+        <field name="name">furniture.worker.payment.wizard.form</field>
+        <field name="model">furniture.worker.payment.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Pay Workers">
+                <group>
+                    <group>
+                        <field name="fm_id"/>
+                        <field name="stage"/>
+                    </group>
+                    <group>
+                        <field name="payment_date"/>
+                        <field name="currency_id" invisible="1"/>
+                    </group>
+                </group>
+                <field name="line_ids">
+                    <list editable="bottom">
+                        <field name="worker_name"/>
+                        <field name="note"/>
+                        <field name="currency_id" column_invisible="1"/>
+                        <field name="amount" sum="Total"/>
+                    </list>
+                </field>
+                <footer>
+                    <button name="action_confirm" string="Record Payment"
+                            type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_furniture_worker_payment_list" model="ir.ui.view">
+        <field name="name">furniture.worker.payment.list</field>
+        <field name="model">furniture.worker.payment</field>
+        <field name="arch" type="xml">
+            <list string="Worker Payments" create="0">
+                <field name="payment_date"/>
+                <field name="fm_id"/>
+                <field name="product_id"/>
+                <field name="stage"/>
+                <field name="worker_name"/>
+                <field name="note" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="amount" sum="Total"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_furniture_worker_payment_pivot" model="ir.ui.view">
+        <field name="name">furniture.worker.payment.pivot</field>
+        <field name="model">furniture.worker.payment</field>
+        <field name="arch" type="xml">
+            <pivot string="Worker Payments">
+                <field name="worker_name" type="row"/>
+                <field name="stage" type="col"/>
+                <field name="amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_furniture_worker_payment_search" model="ir.ui.view">
+        <field name="name">furniture.worker.payment.search</field>
+        <field name="model">furniture.worker.payment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="worker_name"/>
+                <field name="fm_id"/>
+                <field name="product_id"/>
+                <filter name="filter_payment_date" date="payment_date" string="Payment Date"/>
+                <group>
+                    <filter name="group_worker" string="Worker" context="{'group_by': 'worker_name'}"/>
+                    <filter name="group_stage" string="Stage" context="{'group_by': 'stage'}"/>
+                    <filter name="group_fm" string="Manufacturing Order" context="{'group_by': 'fm_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_furniture_worker_payment" model="ir.actions.act_window">
+        <field name="name">Worker Payments</field>
+        <field name="res_model">furniture.worker.payment</field>
+        <field name="view_mode">list,pivot</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No worker payments yet</p>
+            <p>Use "Pay Workers" on a manufacturing order to record one.</p>
+        </field>
+    </record>
+</odoo>

@@ -11,7 +11,10 @@
                 <field name="purchase_order_id"/>
                 <field name="purchase_date"/>
                 <field name="vendor_id"/>
-<!--                <field name="status" widget="badge"/>-->
+                <field name="source" optional="show"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'done'"
+                       decoration-info="state == 'draft'"/>
             </list>
         </field>
     </record>
@@ -22,6 +25,13 @@
         <field name="model">furniture.raw.material.stock</field>
         <field name="arch" type="xml">
             <form string="Raw Material Stock">
+                <header>
+                    <button name="action_validate" string="Update Stock"
+                            type="object" class="oe_highlight"
+                            invisible="state != 'draft'"
+                            confirm="Add these quantities to inventory? This cannot be undone from here."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
                 <sheet>
                     <div class="oe_title">
                         <h1>
@@ -30,19 +40,21 @@
                     </div>
                     <group>
                         <group string="Vendor">
-                            <field name="vendor_id"/>
+                            <field name="vendor_id" readonly="purchase_order_id or state == 'done'"/>
                         </group>
                         <group string="Sourcing">
-                            <field name="purchase_date"/>
-                            <field name="purchase_order_id"/>
+                            <field name="purchase_date" readonly="state == 'done'"/>
+                            <field name="purchase_order_id" invisible="not purchase_order_id"/>
+                            <field name="source"/>
                         </group>
                     </group>
                     <notebook>
                         <page name="wood_stock_list" string="Wood Stock List">
                             <field name="wood_stock_line">
                                 <list editable="bottom" class="o_wood_stock_line_list">
-                                    <field name="product_id" domain="[('sale_ok', '=', False)]"/>
-                                    <field name="quantity"/>
+                                    <field name="product_id" domain="[('sale_ok', '=', False)]"
+                                           readonly="parent.state == 'done'"/>
+                                    <field name="quantity" readonly="parent.state == 'done'"/>
                                     <field name="rate"/>
                                     <field name="sub_total" sum="Total"/>
                                     <field name="worker_time"/>

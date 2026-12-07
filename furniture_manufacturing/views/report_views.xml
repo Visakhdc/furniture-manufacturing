@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================= PDF REPORT WIZARD ================= -->
+    <record id="view_furniture_report_wizard_form" model="ir.ui.view">
+        <field name="name">furniture.report.wizard.form</field>
+        <field name="model">furniture.report.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Print Report">
+                <group>
+                    <group>
+                        <field name="report_type" widget="radio"/>
+                    </group>
+                    <group>
+                        <field name="date_from"/>
+                        <field name="date_to"/>
+                        <field name="top_n" invisible="report_type == 'state'"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_print" string="Print PDF" type="object" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_furniture_report_wizard" model="ir.actions.act_window">
+        <field name="name">Print Reports</field>
+        <field name="res_model">furniture.report.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- ================= 1. STATUS ANALYSIS ================= -->
+    <record id="view_fm_status_graph" model="ir.ui.view">
+        <field name="name">furniture.management.status.graph</field>
+        <field name="model">furniture.management</field>
+        <field name="arch" type="xml">
+            <graph string="Manufacturing by Status" type="bar">
+                <field name="state" type="row"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_fm_status_pivot" model="ir.ui.view">
+        <field name="name">furniture.management.status.pivot</field>
+        <field name="model">furniture.management</field>
+        <field name="arch" type="xml">
+            <pivot string="Manufacturing by Status">
+                <field name="state" type="row"/>
+                <field name="on_hand" type="measure"/>
+                <field name="total_worker_payment" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_fm_status_analysis" model="ir.actions.act_window">
+        <field name="name">Manufacturing Status</field>
+        <field name="res_model">furniture.management</field>
+        <field name="view_mode">graph,pivot,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_fm_status_graph')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_fm_status_pivot')})]"/>
+    </record>
+
+    <!-- ================= 2. TOP PRODUCTS ================= -->
+    <record id="view_fm_top_product_graph" model="ir.ui.view">
+        <field name="name">furniture.management.top.product.graph</field>
+        <field name="model">furniture.management</field>
+        <field name="arch" type="xml">
+            <graph string="Top Manufactured Products" type="bar" order="desc">
+                <field name="product_id" type="row"/>
+                <field name="on_hand" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_fm_top_product_pivot" model="ir.ui.view">
+        <field name="name">furniture.management.top.product.pivot</field>
+        <field name="model">furniture.management</field>
+        <field name="arch" type="xml">
+            <pivot string="Top Manufactured Products">
+                <field name="product_id" type="row"/>
+                <field name="state" type="col"/>
+                <field name="on_hand" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_fm_top_products" model="ir.actions.act_window">
+        <field name="name">Top Manufactured Products</field>
+        <field name="res_model">furniture.management</field>
+        <field name="view_mode">graph,pivot,list,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_fm_top_product_graph')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_fm_top_product_pivot')})]"/>
+    </record>
+
+    <!-- ================= 3. TOP RAW MATERIALS ================= -->
+    <record id="view_components_movement_list" model="ir.ui.view">
+        <field name="name">manufacturing.components.movement.list</field>
+        <field name="model">manufacturing.components</field>
+        <field name="arch" type="xml">
+            <list string="Raw Material Consumption" create="0" edit="0">
+                <field name="fm_date"/>
+                <field name="fm_id"/>
+                <field name="fm_state" widget="badge"/>
+                <field name="product_id"/>
+                <field name="quantity" sum="Total"/>
+                <field name="uom_id"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_components_movement_graph" model="ir.ui.view">
+        <field name="name">manufacturing.components.movement.graph</field>
+        <field name="model">manufacturing.components</field>
+        <field name="arch" type="xml">
+            <graph string="Top Moving Raw Materials" type="bar" order="desc">
+                <field name="product_id" type="row"/>
+                <field name="quantity" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_components_movement_pivot" model="ir.ui.view">
+        <field name="name">manufacturing.components.movement.pivot</field>
+        <field name="model">manufacturing.components</field>
+        <field name="arch" type="xml">
+            <pivot string="Top Moving Raw Materials">
+                <field name="product_id" type="row"/>
+                <field name="fm_date" interval="month" type="col"/>
+                <field name="quantity" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_components_movement_search" model="ir.ui.view">
+        <field name="name">manufacturing.components.movement.search</field>
+        <field name="model">manufacturing.components</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="product_id"/>
+                <field name="fm_id"/>
+                <filter name="filter_fm_date" date="fm_date" string="Order Date"/>
+                <group>
+                    <filter name="group_product" string="Raw Material" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_state" string="Order Status" context="{'group_by': 'fm_state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_raw_material_movement" model="ir.actions.act_window">
+        <field name="name">Top Moving Raw Materials</field>
+        <field name="res_model">manufacturing.components</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="domain">[('fm_state', 'not in', [False, 'draft'])]</field>
+        <field name="search_view_id" ref="view_components_movement_search"/>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'graph', 'view_id': ref('view_components_movement_graph')}),
+            (0, 0, {'view_mode': 'pivot', 'view_id': ref('view_components_movement_pivot')}),
+            (0, 0, {'view_mode': 'list', 'view_id': ref('view_components_movement_list')})]"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No raw material consumed yet</p>
+            <p>Components are counted once their manufacturing order starts assembly.</p>
+        </field>
+    </record>
+
+    <!-- ================= MENUS ================= -->
+    <menuitem id="menu_furniture_reports"
+              name="Reports"
+              parent="menu_furniture_manufacturing_root"
+              sequence="90"/>
+    <menuitem id="menu_fm_status_analysis"
+              name="Manufacturing Status"
+              parent="menu_furniture_reports"
+              action="action_fm_status_analysis"
+              sequence="10"/>
+    <menuitem id="menu_fm_top_products"
+              name="Top Manufactured Products"
+              parent="menu_furniture_reports"
+              action="action_fm_top_products"
+              sequence="20"/>
+    <menuitem id="menu_raw_material_movement"
+              name="Top Moving Raw Materials"
+              parent="menu_furniture_reports"
+              action="action_raw_material_movement"
+              sequence="30"/>
+    <menuitem id="menu_worker_payment_report"
+              name="Worker Payments"
+              parent="menu_furniture_reports"
+              action="action_furniture_worker_payment"
+              sequence="40"/>
+    <menuitem id="menu_furniture_report_wizard"
+              name="Print PDF Reports"
+              parent="menu_furniture_reports"
+              action="action_furniture_report_wizard"
+              sequence="50"/>
+</odoo>

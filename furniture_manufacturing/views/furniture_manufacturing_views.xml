@@ -5,9 +5,16 @@
         <field name="model">furniture.management</field>
         <field name="arch" type="xml">
             <list string="Furniture Manufacturing">
+                <field name="name" readonly="1" />
+                <field name="product_image" widget="image" options="{'size': [40, 40]}" readonly="1" />
                 <field name="product_id" readonly="1" />
+                <field name="sale_order_id" readonly="1" optional="show" />
+                <field name="partner_id" readonly="1" optional="show" />
                 <field name="uom_id" readonly="1" />
                 <field name="on_hand" readonly="1" />
+                <field name="state" widget="badge" optional="show"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="total_worker_payment" optional="hide" sum="Total"/>
             </list>
         </field>
     </record>
@@ -60,6 +67,13 @@
                         class="oe_highlight"
                         invisible="state != 'quality_check'"
                     />
+                    <button
+                        name="action_open_worker_payment"
+                        string="Pay Workers"
+                        type="object"
+                        icon="fa-money"
+                        invisible="state == 'draft'"
+                    />
                     <field name="state" widget="statusbar" statusbar_visible="draft,assembly,polishing,upholstery,quality_check,done"/>
                 </header>
                 <sheet>
@@ -67,6 +81,8 @@
                         <group>
                             <field name="product_id" domain="[('sale_ok', '=', True)]"/>
                             <field name="uom_id"/>
+                            <field name="sale_order_id" invisible="not sale_order_id"/>
+                            <field name="partner_id" invisible="not sale_order_id"/>
                         </group>
                         <group>
                             <field name="on_hand"/>
@@ -85,8 +101,21 @@
                                 </list>
                             </field>
                         </page>
+                        <page name="worker_payments" string="Worker Payments">
+                            <field name="worker_payment_ids">
+                                <list editable="bottom" create="0">
+                                    <field name="payment_date"/>
+                                    <field name="stage"/>
+                                    <field name="worker_name"/>
+                                    <field name="note" optional="show"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="amount" sum="Total"/>
+                                </list>
+                            </field>
+                        </page>
                     </notebook>
                 </sheet>
+                <chatter/>
             </form>
         </field>
     </record>
@@ -103,19 +132,17 @@
                 <field name="uom_id"/>
                 <field name="state"/>
                 <templates>
-                    <templates>
-                        <t t-name="card">
-                            <div class="row">
-                                <div class="col-8">
-                                    <field class="fw-bolder" name="name"/>
-                                    <field class="badge rounded-pill" name="product_id"/>
-                                </div>
+                    <t t-name="card">
+                        <div class="row">
+                            <div class="col-8">
+                                <field class="fw-bolder" name="name"/>
+                                <field class="badge rounded-pill" name="product_id"/>
                             </div>
-                            <div class="text-muted">
-                                <field name="on_hand"/> <field name="uom_id"/>
-                            </div>
-                        </t>
-                    </templates>
+                        </div>
+                        <div class="text-muted">
+                            <field name="on_hand"/> <field name="uom_id"/>
+                        </div>
+                    </t>
                 </templates>
             </kanban>
         </field>
